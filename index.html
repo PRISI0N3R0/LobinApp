@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <!-- LobinApp © 2026. Todos los derechos reservados. Uso personal del autor. Prohibida su copia o redistribución. -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>LobinApp</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.png">
+  <meta name="theme-color" content="#0d2618">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+<header>
+    <div class="header-top">
+      <img src="logo.png" alt="Logo" class="app-logo">
+      <h1>LobinApp</h1>
+      <span id="pb-badge" class="pb-badge hidden" title="Tu récord"></span>
+      <button type="button" class="theme-btn" id="theme-toggle" onclick="toggleTema()" title="Cambiar tema">☀️</button>
+    </div>
+    <div id="weather-box" class="weather-card hidden">
+      <p id="weather-status">Obteniendo GPS y clima...</p>
+      <div id="weather-data" class="hidden"></div>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="showTab('jornadas', this)">Jornada</button>
+    <button class="tab-btn" onclick="showTab('senuelos', this)">Caja</button>
+    <button class="tab-btn" onclick="showTab('historial', this)">Bitácora</button>
+    <button class="tab-btn" onclick="showTab('ranking', this)">Ranking</button>
+  </nav>
+
+  <main>
+    <!-- JORNADA -->
+    <section id="jornadas" class="tab-content active">
+      <div id="jornada-inicio">
+        <div class="section-header">
+          <h2>Iniciar Jornada</h2>
+          <div class="menu-wrap">
+            <button class="menu-btn" onclick="toggleMenu('menu-presas')" aria-label="Menú presas">⋮</button>
+            <div id="menu-presas" class="dropdown hidden">
+              <button onclick="crearPresa()">📁 Nueva presa</button>
+              <button onclick="renombrarPresa()">✏️ Renombrar presa</button>
+              <button onclick="borrarPresa()">🗑️ Borrar presa</button>
+            </div>
+          </div>
+        </div>
+        <label>Presa / Lugar</label>
+        <select id="jor-presa-select"><option value="">-- Selecciona presa --</option></select>
+        <label>Color del agua</label>
+        <select id="jor-agua">
+          <option value="Clara">Clara</option>
+          <option value="Verde">Verde</option>
+          <option value="Café">Café</option>
+        </select>
+        <p class="hint">La hora de llegada se registra sola al iniciar.</p>
+        <label>Notas iniciales (opcional)</label>
+        <textarea id="jor-notas-inicio" rows="2" placeholder="Condiciones, plan del día..."></textarea>
+        <button type="button" class="btn-primary" onclick="iniciarJornada()">▶️ Iniciar Jornada</button>
+      </div>
+
+      <div id="jornada-activa" class="hidden">
+        <div class="active-banner">
+          <div class="active-top">
+            <strong>🟢 Jornada en curso</strong>
+            <span id="jor-capturas-count" class="count-pill">0 capturas</span>
+          </div>
+          <span id="jor-activa-info"></span>
+          <div id="senuelo-activo-bar" class="senuelo-activo-bar">
+            <span>🪝 <strong id="senuelo-activo-nombre">Sin señuelo</strong></span>
+            <span id="senuelo-activo-tiempo" class="tiempo-vivo">--:--</span>
+          </div>
+        </div>
+        <button type="button" class="btn-secondary" id="btn-cambiar-senuelo" style="margin-bottom:16px;" onclick="abrirModalCambiarSenuelo()">🪝 Elegir / Cambiar señuelo</button>
+
+        <h3>Agregar Captura</h3>
+        <form id="form-captura-jornada">
+          <label>Foto <span class="optional">(opcional)</span></label>
+          <input type="file" id="capj-foto" accept="image/*" capture="environment">
+          <div class="row">
+            <div><label>Peso</label><input type="number" step="0.01" id="capj-peso" required></div>
+            <div><label>Medida</label><input type="number" step="0.1" id="capj-medida" required></div>
+          </div>
+          <label>Señuelo</label>
+          <button type="button" id="capj-senuelo-btn" class="picker-btn" onclick="abrirPickerSenuelo('captura')">
+            <span id="capj-senuelo-label">-- Selecciona señuelo --</span>
+          </button>
+          <input type="hidden" id="capj-senuelo" required>
+          <label>Anzuelo <span class="optional">(gomas / softbait)</span></label>
+          <select id="capj-anzuelo"><option value="">-- Ninguno --</option></select>
+          <label>Plomo <span class="optional">(gomas / softbait)</span></label>
+          <select id="capj-plomo"><option value="">-- Ninguno --</option></select>
+          <label>¿Cómo lo trabajaste?</label>
+          <textarea id="capj-trabajo" rows="2"></textarea>
+          <button type="submit" class="btn-primary">🐟 Guardar Captura</button>
+        </form>
+
+        <div class="sub-box" style="margin-top:16px;">
+          <h3>Señuelos usados hoy</h3>
+          <ul id="lista-temp-senuelos" class="temp-list"></ul>
+          <p class="hint" id="hint-sin-senuelos">Aún no has marcado ningún señuelo</p>
+        </div>
+
+        <label style="margin-top:12px;">Notas de la jornada</label>
+        <textarea id="jor-notas" rows="2"></textarea>
+        <button type="button" class="btn-danger" style="margin-top:16px;" onclick="confirmarTerminarJornada()">⏹ Terminar Jornada</button>
+      </div>
+    </section>
+
+    <!-- SEÑUELOS + PLOMOS -->
+    <section id="senuelos" class="tab-content">
+      <div class="sub-tabs">
+        <button class="sub-tab active" onclick="showSubTab('caja-senuelos', this)">Señuelos</button>
+        <button class="sub-tab" onclick="showSubTab('caja-plomos', this)">Plomos</button>
+        <button class="sub-tab" onclick="showSubTab('caja-anzuelos', this)">Anzuelos</button>
+        <button class="sub-tab" onclick="showSubTab('caja-stock', this)">Stock</button>
+      </div>
+
+      <div id="caja-senuelos" class="sub-panel">
+        <div class="section-header">
+          <h2>Señuelos</h2>
+          <div class="menu-wrap">
+            <button class="menu-btn" onclick="toggleMenu('menu-senuelos')">⋮</button>
+            <div id="menu-senuelos" class="dropdown hidden">
+              <button onclick="crearCarpetaSenuelo()">📁 Nueva carpeta</button>
+              <button onclick="renombrarCarpetaSenuelo()">✏️ Renombrar carpeta</button>
+              <button onclick="borrarCarpetaSenuelo()">🗑️ Borrar carpeta</button>
+            </div>
+          </div>
+        </div>
+        <label>Carpeta</label>
+        <select id="filtro-carpeta-senuelo" onchange="renderSenuelos()">
+          <option value="all">Todas</option>
+          <option value="">Sin carpeta</option>
+        </select>
+        <h3>Agregar Señuelo</h3>
+        <form id="form-senuelo">
+          <label>Foto</label><input type="file" id="sen-foto" accept="image/*">
+          <label>Nombre / Modelo</label><input type="text" id="sen-nombre" required>
+          <label>Medida / Peso</label><input type="text" id="sen-medida">
+          <label>Cantidad</label><input type="number" id="sen-cantidad" min="1" value="1">
+          <label>Carpeta</label>
+          <select id="sen-carpeta"><option value="">Sin carpeta</option></select>
+          <label>Comentarios</label><textarea id="sen-comentarios" rows="2"></textarea>
+          <button type="submit" class="btn-primary">Guardar Señuelo</button>
+        </form>
+        <h3>Mi Caja</h3>
+        <div id="lista-senuelos" class="grid-cards"></div>
+      </div>
+
+      <div id="caja-plomos" class="sub-panel hidden">
+        <div class="section-header">
+          <h2>Plomos</h2>
+          <div class="menu-wrap">
+            <button class="menu-btn" onclick="toggleMenu('menu-plomos')">⋮</button>
+            <div id="menu-plomos" class="dropdown hidden">
+              <button onclick="crearCarpetaPlomo()">📁 Nueva carpeta</button>
+              <button onclick="renombrarCarpetaPlomo()">✏️ Renombrar carpeta</button>
+              <button onclick="borrarCarpetaPlomo()">🗑️ Borrar carpeta</button>
+            </div>
+          </div>
+        </div>
+        <label>Carpeta</label>
+        <select id="filtro-carpeta-plomo" onchange="renderPlomos()">
+          <option value="all">Todas</option>
+          <option value="">Sin carpeta</option>
+        </select>
+        <h3>Agregar peso</h3>
+        <form id="form-plomo">
+          <label>Peso</label><input type="text" id="plo-peso" required placeholder="ej. 3.5 g, 1/4 oz, 7g">
+          <label>Cantidad</label><input type="number" id="plo-cantidad" min="0" value="1">
+          <label>Carpeta (estilo)</label>
+          <select id="plo-carpeta"><option value="">Sin carpeta</option></select>
+          <button type="submit" class="btn-primary">Guardar</button>
+        </form>
+        <h3>Inventario</h3>
+        <div id="lista-plomos" class="grid-cards"></div>
+      </div>
+
+      <div id="caja-anzuelos" class="sub-panel hidden">
+        <div class="section-header">
+          <h2>Anzuelos</h2>
+          <div class="menu-wrap">
+            <button class="menu-btn" onclick="toggleMenu('menu-anzuelos')">⋮</button>
+            <div id="menu-anzuelos" class="dropdown hidden">
+              <button onclick="crearCarpetaAnzuelo()">📁 Nueva carpeta</button>
+              <button onclick="renombrarCarpetaAnzuelo()">✏️ Renombrar carpeta</button>
+              <button onclick="borrarCarpetaAnzuelo()">🗑️ Borrar carpeta</button>
+            </div>
+          </div>
+        </div>
+        <label>Carpeta (tipo)</label>
+        <select id="filtro-carpeta-anzuelo" onchange="renderAnzuelos()">
+          <option value="all">Todas</option>
+          <option value="">Sin carpeta</option>
+        </select>
+        <h3>Agregar medida</h3>
+        <form id="form-anzuelo">
+          <label>Medida</label><input type="text" id="anz-medida" required placeholder="ej. 1/0, 2/0, #4, 3/0">
+          <label>Cantidad</label><input type="number" id="anz-cantidad" min="0" value="1">
+          <label>Carpeta (tipo)</label>
+          <select id="anz-carpeta"><option value="">Sin carpeta</option></select>
+          <button type="submit" class="btn-primary">Guardar</button>
+        </form>
+        <h3>Mi Caja</h3>
+        <div id="lista-anzuelos" class="grid-cards"></div>
+      </div>
+
+    </section>
+
+    <!-- BITÁCORA -->
+    <section id="historial" class="tab-content">
+      <div class="backup-bar">
+        <button type="button" class="btn-secondary" style="width:auto;padding:8px 12px;font-size:0.8rem;" onclick="exportarDatos()">💾 Respaldo</button>
+        <button type="button" class="btn-secondary" style="width:auto;padding:8px 12px;font-size:0.8rem;" onclick="document.getElementById('import-file').click()">📂 Restaurar</button>
+        <input type="file" id="import-file" accept="application/json,.json" class="hidden" onchange="importarDatos(event)">
+        <span id="storage-info" class="hint" style="margin:0;align-self:center;"></span>
+      </div>
+      <div class="section-header">
+        <h2>Jornadas</h2>
+        <select id="filtro-presa" onchange="renderHistorial()" style="width:auto;min-width:140px;">
+          <option value="all">Todas las presas</option>
+        </select>
+      </div>
+      <div id="lista-jornadas" class="grid-cards" style="margin-bottom:24px;"></div>
+      <h2>Capturas</h2>
+      <div id="lista-capturas" class="grid-cards"></div>
+    </section>
+
+    <!-- RANKING -->
+    <section id="ranking" class="tab-content">
+      <h2>Ranking</h2>
+      <p class="hint">De mayor a menor · ⭐ = récord personal</p>
+      <div class="row filters-row">
+        <div>
+          <label>Ordenar por</label>
+          <select id="rank-orden" onchange="renderRanking()">
+            <option value="peso">Peso</option>
+            <option value="medida">Talla</option>
+          </select>
+        </div>
+        <div>
+          <label>Presa</label>
+          <select id="rank-presa" onchange="renderRanking()">
+            <option value="all">Todas</option>
+          </select>
+        </div>
+      </div>
+      <div id="lista-ranking" class="grid-cards"></div>
+    </section>
+
+  </main>
+
+  <!-- Modal confirmación -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-box">
+      <p id="modal-msg"></p>
+      <div class="modal-actions">
+        <button id="modal-no" class="btn-secondary">No</button>
+        <button id="modal-si" class="btn-danger">Sí</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal resumen jornada -->
+  <div id="modal-resumen" class="modal hidden">
+    <div class="modal-box resumen-box">
+      <h3>🏁 Resumen de la jornada</h3>
+      <div id="resumen-contenido"></div>
+      <button class="btn-primary" style="margin-top:16px;" onclick="cerrarModal('modal-resumen')">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- Modal picker de señuelo (carpetas cerradas) -->
+  <div id="modal-picker-senuelo" class="modal hidden">
+    <div class="modal-box picker-box">
+      <div class="picker-header">
+        <button type="button" id="picker-back" class="btn-mini hidden" onclick="pickerVolver()">← Atrás</button>
+        <h3 id="picker-titulo">Carpetas</h3>
+        <button type="button" class="btn-mini" onclick="cerrarModal('modal-picker-senuelo')">✕</button>
+      </div>
+      <div id="picker-lista" class="picker-lista"></div>
+    </div>
+  </div>
+
+  <!-- Modal elegir señuelo al iniciar jornada -->
+  <div id="modal-inicio-senuelo" class="modal hidden">
+    <div class="modal-box">
+      <h3>¿Con qué señuelo empiezas?</h3>
+      <p class="hint">Se contará el tiempo automáticamente hasta que lo cambies.</p>
+      <button type="button" class="picker-btn" onclick="abrirPickerSenuelo('inicio')">
+        <span id="inicio-senuelo-label">-- Elegir señuelo --</span>
+      </button>
+      <input type="hidden" id="inicio-senuelo">
+      <div class="modal-actions" style="margin-top:16px;">
+        <button class="btn-secondary" onclick="saltarSenueloInicial()">Saltar</button>
+        <button class="btn-primary" onclick="confirmarSenueloInicial()">Empezar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal editar señuelo -->
+  <div id="modal-edit-senuelo" class="modal hidden">
+    <div class="modal-box">
+      <h3>Editar Señuelo</h3>
+      <input type="hidden" id="edit-sen-id">
+      <label>Nueva foto (opcional)</label>
+      <input type="file" id="edit-sen-foto" accept="image/*">
+      <label>Nombre</label>
+      <input type="text" id="edit-sen-nombre">
+      <label>Medida</label>
+      <input type="text" id="edit-sen-medida">
+      <label>Carpeta</label>
+      <select id="edit-sen-carpeta"></select>
+      <label>Comentarios</label>
+      <textarea id="edit-sen-comentarios" rows="2"></textarea>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="cerrarModal('modal-edit-senuelo')">Cancelar</button>
+        <button class="btn-primary" onclick="guardarEditSenuelo()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal editar captura -->
+  <div id="modal-edit-captura" class="modal hidden">
+    <div class="modal-box">
+      <h3>Editar Captura</h3>
+      <input type="hidden" id="edit-cap-id">
+      <label>Peso</label>
+      <input type="number" step="0.01" id="edit-cap-peso">
+      <label>Medida</label>
+      <input type="number" step="0.1" id="edit-cap-medida">
+      <label>Señuelo</label>
+      <button type="button" class="picker-btn" onclick="abrirPickerSenuelo('editar-cap')">
+        <span id="edit-cap-senuelo-label">-- Selecciona --</span>
+      </button>
+      <input type="hidden" id="edit-cap-senuelo">
+      <label>Anzuelo</label>
+      <select id="edit-cap-anzuelo"><option value="">-- Ninguno --</option></select>
+      <label>Plomo</label>
+      <select id="edit-cap-plomo"><option value="">-- Ninguno --</option></select>
+      <label>Cómo lo trabajaste</label>
+      <textarea id="edit-cap-trabajo" rows="2"></textarea>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="cerrarModal('modal-edit-captura')">Cancelar</button>
+        <button class="btn-primary" onclick="guardarEditCaptura()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Modal cambiar señuelo con notas -->
+  <div id="modal-cambiar-senuelo" class="modal hidden">
+    <div class="modal-box">
+      <h3>Cambiar señuelo</h3>
+      <p class="hint" id="cambiar-senuelo-prev">Señuelo actual: —</p>
+      <label>¿Cómo lo trabajaste? <span class="optional">(opcional)</span></label>
+      <textarea id="cambiar-senuelo-como" rows="2" placeholder="Recuperación, profundidad, zona..."></textarea>
+      <button type="button" class="picker-btn" onclick="abrirPickerSenuelo('cambiar')">
+        <span id="cambiar-senuelo-label">-- Elegir nuevo señuelo --</span>
+      </button>
+      <input type="hidden" id="cambiar-senuelo-nuevo">
+      <div class="modal-actions" style="margin-top:12px;">
+        <button class="btn-secondary" onclick="cerrarModal('modal-cambiar-senuelo')">Cancelar</button>
+        <button class="btn-primary" onclick="confirmarCambioSenuelo()">Cambiar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Disuasión básica (no es seguridad real)
+    document.addEventListener('contextmenu', e => e.preventDefault());
+  </script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(console.error);
+      });
+    }
+  </script>
+<canvas id="share-canvas" class="hidden" width="1080" height="1350"></canvas>
+</body>
+</html>
